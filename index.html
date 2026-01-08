@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retro Hacker Terminal</title>
+    <!-- Web App Manifest for Windows 11 Installation -->
+    <link rel="manifest" href="data:application/manifest+json;base64,ewogICJuYW1lIjogIlJldHJvIEhhY2tlciBUZXJtaW5hbCIsCiAgInNob3J0X25hbWUiOiAiVGVybWluYWwiLAogICJkZXNjcmlwdGlvbiI6ICJBIHZpbnRhZ2UgQ1JULXN0eWxlIGhhY2tlciB0ZXJtaW5hbCBwb3dlcmVkIGJ5IEdlbWluaS4iLAogICJpZCI6ICJyZXRyby1oYWNrZXItdGVybWluYWwiLAogICJzdGFydF91cmwiOiAiLiIsCiAgImRpc3BsYXkiOiAic3RhbmRhbG9uZSIsCiAgImJhY2tncm91bmRfY29sb3IiOiAiIzAwMDAwMCIsCiAgInRoZW1lX2NvbG9yIjogIiMxNWZmMDAiLAogICJpY29ucyI6IFsKICAgIHsKICAgICAgInNyYyI6ICJkYXRhOmltYWdlL3N2Zyt4bWw7YmFzZTY0LFBITjJaeUJrYVdkcFpIUm9QVGR6YUdSdlp5Z3ZMM1Z3YkdWdWRDOWpiMjV1YjI1elpXUmxQVEUxTWpFeE1qRXdNREF3UEM5bVlXbG5hSFJwSUhSb1pHVTlNakV4WlRVd01DNHhNREUwTVM1emRtYzhMM1Z3YmtWdVp4SnpaV1JsUEM5emRtYysiLAogICAgICAic2l6ZXMiOiAiNTEyeDUxMiIsCiAgICAgICJ0eXBlIjogImltYWdlL3N2Zyt4bWwiLAogICAgICAicHVcnBvc2UiOiAiYW55IgogICAgfQogIF0KfQ==">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 fill=%22black%22/><text y=%22.9em%22 font-size=%2290%22 fill=%22%2315ff00%22>></text></svg>">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&display=swap');
+
+        :root {
+            --terminal-green: #15ff00;
+            --terminal-dark: #000;
+            --terminal-glow: rgba(21, 255, 0, 0.15);
+        }
+
+        body {
+            background-color: #000;
+            color: var(--terminal-green);
+            font-family: 'Fira Code', monospace;
+            margin: 0;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* CRT Overlay Effects */
+        .crt-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 255, 0, 0.06));
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .scanline {
+            width: 100%;
+            height: 100px;
+            z-index: 11;
+            background: linear-gradient(0deg, rgba(0, 0, 0, 0) 0%, rgba(21, 255, 0, 0.1) 50%, rgba(0, 0, 0, 0) 100%);
+            opacity: 0.1;
+            position: absolute;
+            bottom: 100%;
+            animation: scanline 10s linear infinite;
+        }
+
+        @keyframes scanline {
+            0% { bottom: 100%; }
+            100% { bottom: -100px; }
+        }
+
+        #scroll-container {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 2rem;
+            scrollbar-width: thin;
+            scrollbar-color: var(--terminal-green) transparent;
+        }
+
+        #scroll-container::-webkit-scrollbar { width: 6px; }
+        #scroll-container::-webkit-scrollbar-thumb { background: var(--terminal-green); }
+
+        #terminal-content {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            text-shadow: 0 0 5px var(--terminal-green);
+        }
+
+        .line { word-break: break-all; line-height: 1.4; white-space: pre-wrap; display: flex; align-items: flex-start; }
+        .prompt { color: var(--terminal-green); font-weight: bold; margin-right: 0.5rem; flex-shrink: 0; }
+        .text-content { color: var(--terminal-green); }
+        .ai-response { opacity: 0.9; margin-bottom: 0.5rem; }
+
+        .input-line {
+            display: flex;
+            align-items: flex-start;
+            width: 100%;
+        }
+
+        #command-input {
+            background: transparent;
+            border: none;
+            color: var(--terminal-green);
+            font-family: 'Fira Code', monospace;
+            font-size: 1rem;
+            flex-grow: 1;
+            outline: none;
+            caret-color: var(--terminal-green);
+            padding: 0;
+            margin: 0;
+            resize: none;
+            overflow: hidden;
+        }
+
+        /* Install Button Overlay */
+        #install-overlay {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 100;
+            display: none;
+        }
+
+        #install-btn {
+            background: transparent;
+            border: 1px solid var(--terminal-green);
+            color: var(--terminal-green);
+            padding: 8px 16px;
+            font-family: 'Fira Code', monospace;
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--terminal-glow);
+            transition: all 0.3s;
+        }
+
+        #install-btn:hover {
+            background: var(--terminal-green);
+            color: black;
+            box-shadow: 0 0 20px var(--terminal-green);
+        }
+
+        /* Classic Blinking Animation */
+        @keyframes blink { 
+            50% { opacity: 0; } 
+        }
+        .blink { 
+            animation: blink 1s step-end infinite; 
+        }
+
+        .error-text { color: #ff3333; text-shadow: 0 0 5px #ff3333; }
+    </style>
+</head>
+<body>
+    <div class="crt-overlay"></div>
+    <div class="scanline"></div>
+
+    <div id="scroll-container">
+        <div id="terminal-content">
+            <!-- Startup messages removed -->
+        </div>
+        <div id="input-row" class="input-line">
+            <span id="active-prompt" class="prompt">></span>
+            <input type="text" id="command-input" autofocus spellcheck="false" autocomplete="off">
+        </div>
+    </div>
+
+    <!-- Installation Helper -->
+    <div id="install-overlay">
+        <button id="install-btn">[ INSTALL AS APP ]</button>
+    </div>
+
+    <script>
+        const scrollContainer = document.getElementById('scroll-container');
+        const terminalContent = document.getElementById('terminal-content');
+        const input = document.getElementById('command-input');
+        const inputRow = document.getElementById('input-row');
+        const installOverlay = document.getElementById('install-overlay');
+        const installBtn = document.getElementById('install-btn');
+        const apiKey = "AIzaSyAB3qQ1oniHyUuyVauoBZeGPIF0NYA7JUk"; 
+        let isProcessing = false;
+        let deferredPrompt;
+
+        const conversationHistory = [];
+
+        // Catch the install prompt event
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            installOverlay.style.display = 'block';
+        });
+
+        installBtn.addEventListener('click', async () => {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                if (outcome === 'accepted') {
+                    installOverlay.style.display = 'none';
+                }
+                deferredPrompt = null;
+            } else {
+                addLine("SYSTEM: Installation trigger not available. Use browser menu: 'Save and share' > 'Install page as app'.", "error-text");
+            }
+        });
+
+        async function callGemini(query) {
+            const systemPrompt = "You are Gemini, a large language model built by Google. Maintain full context of the history. If user asks follow-up questions, refer to the previous subject automatically.";
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            
+            conversationHistory.push({ role: "user", parts: [{ text: query }] });
+
+            let retries = 0;
+            const maxRetries = 5;
+
+            while (retries < maxRetries) {
+                try {
+                    const response = await fetch(endpoint, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: conversationHistory,
+                            systemInstruction: { parts: [{ text: systemPrompt }] }
+                        })
+                    });
+
+                    if (!response.ok) throw new Error('API Error');
+                    
+                    const data = await response.json();
+                    const aiText = data.candidates?.[0]?.content?.parts?.[0]?.text || "No response received.";
+                    
+                    conversationHistory.push({ role: "model", parts: [{ text: aiText }] });
+                    
+                    return aiText;
+                } catch (err) {
+                    retries++;
+                    const delay = Math.pow(2, retries) * 500;
+                    await new Promise(r => setTimeout(r, delay));
+                }
+            }
+            throw new Error("CONNECTION TIMEOUT");
+        }
+
+        function addLine(content, type = '') {
+            const line = document.createElement('div');
+            line.className = `line ${type}`;
+            
+            if (type === 'user-entry' || type === 'ai-response') {
+                line.innerHTML = `<span class="prompt">></span><span class="text-content">${content}</span>`;
+            } else if (type === 'loading') {
+                line.innerHTML = `<span class="text-content"><span class="blink">&lt;?&gt;|</span></span>`;
+            } else {
+                line.textContent = content;
+            }
+            
+            terminalContent.appendChild(line);
+            scrollContainer.scrollTop = scrollContainer.scrollHeight;
+            return line;
+        }
+
+        input.addEventListener('keydown', async (e) => {
+            if (e.key === 'Enter' && input.value.trim() !== '' && !isProcessing) {
+                const query = input.value.trim();
+                input.value = '';
+                isProcessing = true;
+
+                addLine(query, 'user-entry');
+
+                inputRow.style.display = 'none';
+                const loadingLine = addLine('', 'loading');
+
+                try {
+                    const response = await callGemini(query);
+                    loadingLine.remove();
+                    addLine(response, 'ai-response');
+                } catch (err) {
+                    loadingLine.remove();
+                    addLine("ERROR: " + err.message, 'error-text');
+                } finally {
+                    isProcessing = false;
+                    inputRow.style.display = 'flex';
+                    input.focus();
+                    scrollContainer.scrollTop = scrollContainer.scrollHeight;
+                }
+            }
+        });
+
+        document.body.addEventListener('click', () => {
+            if (!isProcessing) input.focus();
+        });
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                try {
+                    const swCode = `self.addEventListener('fetch', event => { event.respondWith(fetch(event.request)); });`;
+                    const blob = new Blob([swCode], { type: 'text/javascript' });
+                    const url = URL.createObjectURL(blob);
+                    navigator.serviceWorker.register(url).catch(() => {});
+                } catch (e) {}
+            });
+        }
+    </script>
+</body>
+</html>
